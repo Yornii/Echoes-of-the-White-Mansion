@@ -4,6 +4,7 @@ import {
   Contrast,
   Folder,
   FolderPlus,
+  Globe,
   ImagePlus,
   Import,
   LayoutGrid,
@@ -17,12 +18,14 @@ import {
   Zap,
 } from 'lucide-react';
 import { AppRoute, CosmosElement, GridSize, SearchScope, ThemeMode } from '../types/cosmos';
+import { useI18n, type TranslationKey } from '../lib/i18n';
 import { ExpandableSearchBar } from './ExpandableSearchBar';
 
 interface TopNavProps {
   route: AppRoute;
   isAuthenticated: boolean;
   userInitial: string;
+  userAvatarUrl?: string | null;
   onOpenAuth: (mode: 'login' | 'signup') => void;
   onSignOut: () => void;
   onNavigate: (route: AppRoute) => void;
@@ -51,17 +54,28 @@ interface TopNavProps {
   onClearRecentlyViewed: () => void;
 }
 
-const NAV_ITEMS: { id: 'for-you' | 'following' | 'explore' | 'shop'; label: string }[] = [
-  { id: 'for-you', label: 'For You' },
-  { id: 'following', label: 'Following' },
-  { id: 'explore', label: 'Explore' },
-  { id: 'shop', label: 'Shop' },
+const NAV_ITEMS: { id: 'for-you' | 'following' | 'explore' | 'shop'; labelKey: TranslationKey }[] = [
+  { id: 'for-you', labelKey: 'nav.forYou' },
+  { id: 'following', labelKey: 'nav.following' },
+  { id: 'explore', labelKey: 'nav.explore' },
+  { id: 'shop', labelKey: 'nav.shop' },
+];
+
+// 6 hexagonal dots matching Cosmos brand mark; each shifts smoothly to the next vertex on hover
+const COSMOS_LOGO_DOTS = [
+  { startX: 0, startY: -7.6, endX: 6.58, endY: -3.8 },
+  { startX: 6.58, startY: -3.8, endX: 6.58, endY: 3.8 },
+  { startX: 6.58, startY: 3.8, endX: 0, endY: 7.6 },
+  { startX: 0, startY: 7.6, endX: -6.58, endY: 3.8 },
+  { startX: -6.58, startY: 3.8, endX: -6.58, endY: -3.8 },
+  { startX: -6.58, startY: -3.8, endX: 0, endY: -7.6 },
 ];
 
 export const TopNav: React.FC<TopNavProps> = ({
   route,
   isAuthenticated,
   userInitial,
+  userAvatarUrl,
   onOpenAuth,
   onSignOut,
   onNavigate,
@@ -89,8 +103,10 @@ export const TopNav: React.FC<TopNavProps> = ({
   recentlyViewedIds,
   onClearRecentlyViewed,
 }) => {
+  const { locale, setLocale, toggleLocale, t } = useI18n();
   const [isSearchExpanded, setIsSearchExpanded] = useState(false);
   const [openMenu, setOpenMenu] = useState<'nav' | 'create' | 'user' | null>(null);
+  const [isLogoPlaying, setIsLogoPlaying] = useState(false);
   const navRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -110,8 +126,8 @@ export const TopNav: React.FC<TopNavProps> = ({
     };
   }, []);
 
-  const currentNavLabel =
-    NAV_ITEMS.find((i) => i.id === route.view)?.label || 'Explore';
+  const currentNavItem = NAV_ITEMS.find((i) => i.id === route.view);
+  const currentNavLabel = currentNavItem ? t(currentNavItem.labelKey) : t('nav.explore');
 
   return (
     <header
@@ -124,18 +140,34 @@ export const TopNav: React.FC<TopNavProps> = ({
         <button
           type="button"
           data-testid="topnav-cosmos-logo"
-          onClick={() => onNavigate({ view: 'explore' })}
-          aria-label="Cosmos Home"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--text-primary)] transition-opacity hover:opacity-75"
+          onClick={() => onNavigate({ view: 'for-you' })}
+          onMouseEnter={() => {
+            if (!isLogoPlaying) setIsLogoPlaying(true);
+          }}
+          aria-label="Cosmos For You"
+          className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--text-primary)]"
         >
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
-            <circle cx="12" cy="4.2" r="2.1" />
-            <circle cx="18.7" cy="8.1" r="2.1" />
-            <circle cx="18.7" cy="15.9" r="2.1" />
-            <circle cx="12" cy="19.8" r="2.1" />
-            <circle cx="5.3" cy="15.9" r="2.1" />
-            <circle cx="5.3" cy="8.1" r="2.1" />
-          </svg>
+          <div
+            role="img"
+            aria-label="Cosmos"
+            onAnimationEnd={() => setIsLogoPlaying(false)}
+            className={`cosmos-logo-loader relative h-6 w-6 ${isLogoPlaying ? 'is-playing' : ''}`}
+          >
+            {COSMOS_LOGO_DOTS.map((dot, idx) => (
+              <span
+                key={idx}
+                className="cosmos-logo-dot"
+                style={
+                  {
+                    '--start-x': dot.startX,
+                    '--start-y': dot.startY,
+                    '--end-x': dot.endX,
+                    '--end-y': dot.endY,
+                  } as React.CSSProperties
+                }
+              />
+            ))}
+          </div>
         </button>
 
         {!isDetailView && (
@@ -152,13 +184,13 @@ export const TopNav: React.FC<TopNavProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => onNavigate({ view: item.id })}
-                  className={`rounded-full px-3.5 py-2 text-[14px] font-medium transition-colors ${
+                  className={`cursor-pointer rounded-full px-3.5 py-2 text-[15px] tracking-[-0.015em] transition-colors ${
                     isActive
-                      ? 'text-[var(--text-primary)]'
-                      : 'text-[var(--text-tertiary)] hover:text-[var(--text-primary)]'
+                      ? 'font-semibold text-[var(--text-primary)]'
+                      : 'font-medium text-[var(--text-tertiary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  {item.label}
+                  {t(item.labelKey)}
                 </button>
               );
             })}
@@ -175,9 +207,9 @@ export const TopNav: React.FC<TopNavProps> = ({
             type="button"
             data-testid="tablet-nav-menu-trigger"
             onClick={() => setOpenMenu((prev) => (prev === 'nav' ? null : 'nav'))}
-            className="flex items-center gap-1 rounded-full px-3 py-2 text-[14px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-elevation)]"
+            className="flex cursor-pointer items-center gap-1 rounded-full px-3.5 py-2 text-[15px] font-semibold tracking-[-0.015em] text-[var(--text-primary)] hover:bg-[var(--bg-elevation)]"
           >
-            <span>{isDetailView ? 'Menu' : currentNavLabel}</span>
+            <span>{isDetailView ? t('nav.menu') : currentNavLabel}</span>
             <ChevronDown className="h-4 w-4 text-[var(--text-tertiary)]" />
           </button>
 
@@ -200,7 +232,7 @@ export const TopNav: React.FC<TopNavProps> = ({
                       : 'text-[var(--text-tertiary)]'
                   }`}
                 >
-                  <span>{item.label}</span>
+                  <span>{t(item.labelKey)}</span>
                   {route.view === item.id && (
                     <span className="h-1.5 w-1.5 rounded-full bg-[var(--text-primary)]" />
                   )}
@@ -244,17 +276,27 @@ export const TopNav: React.FC<TopNavProps> = ({
           <>
             <button
               type="button"
+              onClick={toggleLocale}
+              aria-label={t('nav.user.language')}
+              title={locale === 'en' ? '切换为简体中文' : 'Switch to English'}
+              className="flex h-10 items-center gap-1.5 rounded-full border border-[var(--border-primary)] bg-[var(--bg-primary)] px-3.5 text-[13px] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-elevation)] hover:text-[var(--text-primary)]"
+            >
+              <Globe className="h-3.5 w-3.5" />
+              <span>{locale === 'en' ? '中文' : 'EN'}</span>
+            </button>
+            <button
+              type="button"
               onClick={() => onOpenAuth('login')}
               className="h-10 rounded-full border border-[var(--border-primary)] bg-[var(--bg-primary)] px-4 text-[14px] font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-elevation)]"
             >
-              Log in
+              {t('nav.login')}
             </button>
             <button
               type="button"
               onClick={() => onOpenAuth('signup')}
               className="h-10 rounded-full bg-[var(--btn-primary-bg)] px-4 text-[14px] font-medium text-[var(--btn-primary-text)] transition-opacity hover:opacity-90"
             >
-              Sign up
+              {t('nav.signup')}
             </button>
           </>
         ) : (
@@ -274,69 +316,84 @@ export const TopNav: React.FC<TopNavProps> = ({
               {openMenu === 'create' && (
                 <div
                   role="menu"
-                  className="absolute top-12 right-0 z-50 w-64 rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-popover)] p-1.5"
+                  className="animate-cosmos-fade absolute top-12 right-0 z-50 w-[292px] rounded-[24px] border border-[var(--border-primary)] bg-[var(--bg-popover)] p-2"
                   style={{ boxShadow: 'var(--shadow-popover)' }}
                 >
                   <button
                     type="button"
+                    role="menuitem"
                     onClick={() => {
                       setOpenMenu(null);
                       onOpenCreateCollection();
                     }}
-                    className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-[var(--bg-elevation)]"
+                    className="group flex w-full items-center gap-3.5 rounded-2xl px-3 py-2.5 text-left transition-colors hover:bg-[var(--bg-elevation)]"
                   >
-                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--bg-elevation)]">
-                      <FolderPlus className="h-4 w-4 text-[var(--text-primary)]" />
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--border-primary)] bg-[var(--bg-primary)] text-[var(--text-primary)] transition-colors group-hover:bg-[var(--bg-card)]">
+                      <FolderPlus className="h-[18px] w-[18px]" strokeWidth={1.75} />
                     </span>
-                    <div>
-                      <div className="text-[14px] font-medium text-[var(--text-primary)]">
-                        Collection
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[14px] leading-snug font-medium text-[var(--text-primary)]">
+                        {t('nav.create.collection')}
                       </div>
-                      <div className="text-[12px] text-[var(--text-tertiary)]">
-                        A collection of elements
+                      <div className="truncate text-[12px] text-[var(--text-tertiary)]">
+                        {t('nav.create.collectionDesc')}
                       </div>
                     </div>
                   </button>
+
                   <button
                     type="button"
+                    role="menuitem"
                     onClick={() => {
                       setOpenMenu(null);
                       onOpenUploadElement();
                     }}
-                    className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-[var(--bg-elevation)]"
+                    className="group flex w-full items-center gap-3.5 rounded-2xl px-3 py-2.5 text-left transition-colors hover:bg-[var(--bg-elevation)]"
                   >
-                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--bg-elevation)]">
-                      <ImagePlus className="h-4 w-4 text-[var(--text-primary)]" />
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--border-primary)] bg-[var(--bg-primary)] text-[var(--text-primary)] transition-colors group-hover:bg-[var(--bg-card)]">
+                      <ImagePlus className="h-[18px] w-[18px]" strokeWidth={1.75} />
                     </span>
-                    <div>
-                      <div className="text-[14px] font-medium text-[var(--text-primary)]">
-                        Element
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[14px] leading-snug font-medium text-[var(--text-primary)]">
+                        {t('nav.create.element')}
                       </div>
-                      <div className="text-[12px] text-[var(--text-tertiary)]">
-                        Upload image to Cloudflare R2
+                      <div className="truncate text-[12px] text-[var(--text-tertiary)]">
+                        {t('nav.create.elementDesc')}
                       </div>
                     </div>
                   </button>
+
+                  <div className="my-1.5 h-px bg-[var(--border-primary)]" />
+
                   {[
-                    { icon: Import, title: 'Import', desc: 'From Pinterest, Are.na or Tumblr' },
-                    { icon: Puzzle, title: 'Chrome extension', desc: 'Save everything from web' },
+                    {
+                      icon: Import,
+                      title: t('nav.create.import'),
+                      desc: t('nav.create.importDesc'),
+                    },
+                    {
+                      icon: Puzzle,
+                      title: t('nav.create.extension'),
+                      desc: t('nav.create.extensionDesc'),
+                    },
                   ].map((item) => {
                     const Icon = item.icon;
                     return (
                       <button
                         key={item.title}
                         type="button"
+                        role="menuitem"
                         onClick={() => setOpenMenu(null)}
-                        className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-[var(--bg-elevation)]"
+                        className="group flex w-full items-center gap-3.5 rounded-2xl px-3 py-2.5 text-left transition-colors hover:bg-[var(--bg-elevation)]"
                       >
-                        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--bg-elevation)]">
-                          <Icon className="h-4 w-4 text-[var(--text-primary)]" />
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--border-primary)] bg-[var(--bg-primary)] text-[var(--text-primary)] transition-colors group-hover:bg-[var(--bg-card)]">
+                          <Icon className="h-[18px] w-[18px]" strokeWidth={1.75} />
                         </span>
-                        <div>
-                          <div className="text-[14px] font-medium text-[var(--text-primary)]">
+                        <div className="min-w-0 flex-1">
+                          <div className="text-[14px] leading-snug font-medium text-[var(--text-primary)]">
                             {item.title}
                           </div>
-                          <div className="text-[12px] text-[var(--text-tertiary)]">
+                          <div className="truncate text-[12px] text-[var(--text-tertiary)]">
                             {item.desc}
                           </div>
                         </div>
@@ -365,7 +422,15 @@ export const TopNav: React.FC<TopNavProps> = ({
               onClick={() => onNavigate({ view: 'profile', tab: 'collections' })}
               className="flex h-[34px] w-[34px] items-center justify-center overflow-hidden rounded-full bg-[var(--btn-primary-bg)] text-[12px] font-semibold text-[var(--btn-primary-text)] ring-1 ring-[var(--border-primary)] transition-opacity hover:opacity-85"
             >
-              {userInitial}
+              {userAvatarUrl ? (
+                <img
+                  src={userAvatarUrl}
+                  alt="Profile avatar"
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                userInitial
+              )}
             </button>
 
             {/* User Menu Chevron */}
@@ -398,7 +463,7 @@ export const TopNav: React.FC<TopNavProps> = ({
                   >
                     <span className="flex items-center gap-2.5">
                       <User className="h-4 w-4 text-[var(--text-tertiary)]" />
-                      View profile
+                      {t('nav.user.viewProfile')}
                     </span>
                   </button>
 
@@ -413,7 +478,7 @@ export const TopNav: React.FC<TopNavProps> = ({
                   >
                     <span className="flex items-center gap-2.5">
                       <LayoutGrid className="h-4 w-4 text-[var(--text-tertiary)]" />
-                      All elements
+                      {t('nav.user.allElements')}
                     </span>
                     <span className="text-[12px] text-[var(--text-tertiary)]">
                       {savedTotalCount}
@@ -431,7 +496,7 @@ export const TopNav: React.FC<TopNavProps> = ({
                   >
                     <span className="flex items-center gap-2.5">
                       <Folder className="h-4 w-4 text-[var(--text-tertiary)]" />
-                      Collections
+                      {t('nav.user.collections')}
                     </span>
                     <span className="text-[12px] text-[var(--text-tertiary)]">
                       {collectionsCount}
@@ -443,7 +508,7 @@ export const TopNav: React.FC<TopNavProps> = ({
                   {/* Theme Segmented Radio Group */}
                   <div className="flex items-center justify-between px-3 py-2">
                     <span className="text-[13px] font-medium text-[var(--text-secondary)]">
-                      Theme
+                      {t('nav.user.theme')}
                     </span>
                     <div
                       role="group"
@@ -483,7 +548,7 @@ export const TopNav: React.FC<TopNavProps> = ({
                   {/* Grid Size Segmented Radio Group */}
                   <div className="flex items-center justify-between px-3 py-2">
                     <span className="text-[13px] font-medium text-[var(--text-secondary)]">
-                      Grid size
+                      {t('nav.user.gridSize')}
                     </span>
                     <div
                       data-testid="topnav-grid-size-switcher"
@@ -525,6 +590,44 @@ export const TopNav: React.FC<TopNavProps> = ({
                     </div>
                   </div>
 
+                  {/* Language Segmented Radio Group (EN / 简体中文) */}
+                  <div className="flex items-center justify-between px-3 py-2">
+                    <span className="text-[13px] font-medium text-[var(--text-secondary)]">
+                      {t('nav.user.language')}
+                    </span>
+                    <div
+                      data-testid="topnav-language-switcher"
+                      role="group"
+                      aria-label={t('nav.user.language')}
+                      className="flex items-center gap-0.5 rounded-full bg-[var(--bg-elevation)] p-1"
+                    >
+                      {(
+                        [
+                          { id: 'en', label: 'EN' },
+                          { id: 'zh-CN', label: '中文' },
+                        ] as const
+                      ).map((opt) => {
+                        const checked = locale === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            role="menuitemradio"
+                            aria-checked={checked}
+                            onClick={() => setLocale(opt.id)}
+                            className={`flex h-6 items-center justify-center rounded-full px-2.5 text-[11px] font-medium transition-colors ${
+                              checked
+                                ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)]'
+                                : 'text-[var(--text-tertiary)] hover:text-[var(--text-primary)]'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
                   <div className="my-1.5 h-px bg-[var(--border-primary)]" />
 
                   <button
@@ -538,7 +641,7 @@ export const TopNav: React.FC<TopNavProps> = ({
                   >
                     <span className="flex items-center gap-2.5">
                       <LogOut className="h-4 w-4 text-[var(--text-tertiary)]" />
-                      Log out
+                      {t('nav.user.signOut')}
                     </span>
                   </button>
 
@@ -552,7 +655,7 @@ export const TopNav: React.FC<TopNavProps> = ({
                     className="flex w-full items-center gap-2.5 rounded-2xl px-3 py-2 text-[13px] font-medium text-[var(--text-tertiary)] hover:bg-[var(--bg-elevation)] hover:text-[var(--text-primary)]"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
-                    Clear recent history
+                    {t('nav.user.clearHistory')}
                   </button>
                 </div>
               )}

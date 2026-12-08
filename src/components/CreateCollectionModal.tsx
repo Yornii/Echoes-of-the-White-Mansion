@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
+import { useI18n } from '../lib/i18n';
 
 interface CreateCollectionModalProps {
   isOpen: boolean;
@@ -12,6 +13,7 @@ export const CreateCollectionModal: React.FC<CreateCollectionModalProps> = ({
   onClose,
   onCreate,
 }) => {
+  const { t } = useI18n();
   const [name, setName] = useState('');
   const [isPrivate, setIsPrivate] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -66,7 +68,7 @@ export const CreateCollectionModal: React.FC<CreateCollectionModalProps> = ({
             data-testid="create-cluster-dialog-title"
             className="text-[15px] font-medium text-[var(--text-primary)]"
           >
-            New collection
+            {t('createCol.title')}
           </h2>
           <button
             type="button"
@@ -87,7 +89,7 @@ export const CreateCollectionModal: React.FC<CreateCollectionModalProps> = ({
             maxLength={24}
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Collection name"
+            placeholder={t('createCol.namePlaceholder')}
             className="w-full bg-transparent py-4 text-center text-[26px] font-medium tracking-tight text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)]/50 focus:outline-none"
           />
           <div className="mb-6 text-center text-[11px] text-[var(--text-tertiary)]">
@@ -97,10 +99,10 @@ export const CreateCollectionModal: React.FC<CreateCollectionModalProps> = ({
           <div className="mb-6 flex items-center justify-between rounded-2xl bg-[var(--bg-elevation)] px-4 py-3.5">
             <div>
               <div className="text-[14px] font-medium text-[var(--text-primary)]">
-                Make private
+                {t('createCol.privateLabel')}
               </div>
               <div className="text-[12px] text-[var(--text-tertiary)]">
-                For just you and your collaborators
+                {t('createCol.privateDesc')}
               </div>
             </div>
             <button
@@ -127,7 +129,7 @@ export const CreateCollectionModal: React.FC<CreateCollectionModalProps> = ({
             disabled={!name.trim()}
             className="h-12 w-full rounded-full bg-[var(--btn-primary-bg)] text-[14px] font-medium text-[var(--btn-primary-text)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-35"
           >
-            Create collection
+            {t('profile.createCollection')}
           </button>
         </form>
       </div>

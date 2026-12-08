@@ -8,6 +8,7 @@ import {
   Maximize2,
   ScanSearch,
 } from 'lucide-react';
+import { useI18n } from '../lib/i18n';
 import { CosmosElement } from '../types/cosmos';
 
 interface ElementContextMenuProps {
@@ -33,6 +34,7 @@ export const ElementContextMenu: React.FC<ElementContextMenuProps> = ({
   onNotInterested,
   onReport,
 }) => {
+  const { t } = useI18n();
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -64,39 +66,39 @@ export const ElementContextMenu: React.FC<ElementContextMenuProps> = ({
 
   const items = [
     {
-      label: 'Download',
+      label: t('menu.download'),
       icon: Download,
       testId: 'right-click-element-download-btn',
       action: () => onDownload(element),
     },
     {
-      label: 'Copy image',
+      label: t('menu.copyImage'),
       icon: Copy,
       testId: 'right-click-element-copy-image-btn',
       action: () => onCopyImage(element),
     },
     {
-      label: 'View canvas',
+      label: t('menu.viewCanvas'),
       icon: Maximize2,
       action: () => onViewCanvas(element),
     },
     {
-      label: 'Visual search',
+      label: t('menu.visualSearch'),
       icon: ScanSearch,
       action: () => onVisualSearch(element),
     },
     {
-      label: 'Source',
+      label: t('menu.source'),
       icon: ExternalLink,
       action: () => onDownload(element),
     },
     {
-      label: 'Not interested',
+      label: t('menu.notInterested'),
       icon: EyeOff,
       action: () => onNotInterested(element),
     },
     {
-      label: 'Report',
+      label: t('menu.report'),
       icon: Flag,
       danger: true,
       action: () => onReport(element),

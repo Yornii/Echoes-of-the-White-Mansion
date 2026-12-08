@@ -1,5 +1,6 @@
 import React from 'react';
 import { Check, FolderPlus, Lock, Plus } from 'lucide-react';
+import { useI18n } from '../lib/i18n';
 import { UserCollection } from '../types/cosmos';
 
 interface ClusterPickerPopoverProps {
@@ -21,6 +22,7 @@ export const ClusterPickerPopover: React.FC<ClusterPickerPopoverProps> = ({
   placement = 'below',
   align = 'right',
 }) => {
+  const { t } = useI18n();
   const positionClasses =
     placement === 'above' ? 'bottom-[calc(100%+10px)]' : 'top-[calc(100%+8px)]';
   const alignClasses = align === 'left' ? 'left-0' : 'right-0';
@@ -35,7 +37,7 @@ export const ClusterPickerPopover: React.FC<ClusterPickerPopoverProps> = ({
     >
       {showMultiSaveHint && (
         <div className="mb-1.5 flex items-center justify-center rounded-2xl bg-[var(--bg-elevation)] px-3 py-2 text-[12px] font-medium text-[var(--text-tertiary)]">
-          Hold ⇧ Shift to save multiple at once
+          {t('picker.shiftHint')}
         </div>
       )}
 
@@ -72,8 +74,12 @@ export const ClusterPickerPopover: React.FC<ClusterPickerPopoverProps> = ({
                 </div>
                 <div className="truncate text-[12px] text-[var(--text-tertiary)]">
                   {col.elementIds.length > 0
-                    ? `${col.elementIds.length} ${col.elementIds.length === 1 ? 'element' : 'elements'}`
-                    : col.subtitle || '0 elements'}
+                    ? `${col.elementIds.length} ${
+                        col.elementIds.length === 1
+                          ? t('home.elementCount')
+                          : t('home.elementsCount')
+                      }`
+                    : col.subtitle || t('picker.zeroElements')}
                 </div>
               </div>
 
@@ -102,10 +108,10 @@ export const ClusterPickerPopover: React.FC<ClusterPickerPopoverProps> = ({
           </span>
           <div className="min-w-0 flex-1">
             <div className="text-[14px] font-medium text-[var(--text-primary)]">
-              Create collection
+              {t('profile.createCollection')}
             </div>
             <div className="text-[12px] text-[var(--text-tertiary)]">
-              Organize your elements
+              {t('picker.organizeSub')}
             </div>
           </div>
         </button>

@@ -16,8 +16,8 @@ export type AppRoute =
   | { view: 'following' }
   | { view: 'shop' }
   | { view: 'landing' }
-  | { view: 'profile'; tab: 'profile' | 'collections' }
-  | { view: 'collection'; slug: string; isUserCollection?: boolean }
+  | { view: 'profile'; tab: 'profile' | 'collections'; handle?: string }
+  | { view: 'collection'; slug: string; isUserCollection?: boolean; ownerHandle?: string }
   | { view: 'search'; tab: SearchTab; query: string };
 
 export interface SearchScope {
@@ -35,6 +35,7 @@ export interface CollectionConnection {
   elementCount: string;
   handle: string;
   thumbnail: string;
+  ownerHandle?: string;
 }
 
 export interface CosmosElement {
@@ -44,6 +45,12 @@ export interface CosmosElement {
   tags: string[];
   aspectRatio: number; // width / height
   imageUrl: string;
+  thumbUrl?: string;
+  r2Key?: string | null;
+  thumbR2Key?: string | null;
+  uploaderId?: string | null;
+  notes?: string;
+  createdAt?: string;
   dominantColor: string;
   mediaType: ElementMediaType;
   savedCount: number;
@@ -62,6 +69,8 @@ export interface CosmosCluster {
   images: [string, string, string];
   fallbackColors: [string, string, string];
   elementIds: string[];
+  ownerHandle?: string;
+  isLive?: boolean;
 }
 
 export interface ProductItem {
@@ -87,11 +96,19 @@ export interface UserCollection {
 }
 
 export interface UserProfile {
+  id?: string;
   name: string;
   handle: string;
   bio: string;
+  avatarUrl?: string | null;
   followersCount: number;
   followingCount: number;
+}
+
+export interface PublicProfileBundle {
+  profile: UserProfile;
+  collections: UserCollection[];
+  elements: CosmosElement[];
 }
 
 export interface SearchSuggestion {
@@ -101,6 +118,7 @@ export interface SearchSuggestion {
   subtitle?: string;
   avatarOrThumb?: string;
   slug?: string;
+  ownerHandle?: string;
 }
 
 export interface SaveToastData {

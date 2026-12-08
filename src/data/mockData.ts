@@ -74,6 +74,8 @@ export const TRENDING_SEARCHES_ROW_1: TrendingSearchItem[] = [
   {
     query: 'interfaces',
     label: 'Sci-fi film interfaces',
+    thumbnail:
+      'https://images.unsplash.com/photo-1550751827-4bd374c3f58b?auto=format&fit=crop&w=96&q=80',
   },
   {
     query: 'interior',
@@ -100,7 +102,7 @@ export const TRENDING_SEARCHES_ROW_2: TrendingSearchItem[] = [
     query: 'cinema',
     label: '35mm Daylight Stills',
     thumbnail:
-      'https://images.unsplash.com/photo-1504198453319-5ce911bafcde?auto=format&fit=crop&w=96&q=80',
+      'https://images.unsplash.com/photo-1485846234645-a62644f84728?auto=format&fit=crop&w=96&q=80',
   },
   {
     query: 'chair',

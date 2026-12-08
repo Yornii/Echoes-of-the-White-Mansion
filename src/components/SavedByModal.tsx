@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { SAVED_BY_PROFILES } from '../data/mockData';
+import { useI18n } from '../lib/i18n';
 import { CollectionConnection } from '../types/cosmos';
 
 interface SavedByModalProps {
@@ -18,6 +19,7 @@ export const SavedByModal: React.FC<SavedByModalProps> = ({
   onClose,
   onOpenCollectionSlug,
 }) => {
+  const { t } = useI18n();
   const [tab, setTab] = useState<'profiles' | 'collections'>('profiles');
   const [followedHandles, setFollowedHandles] = useState<Set<string>>(new Set());
 
@@ -68,7 +70,7 @@ export const SavedByModal: React.FC<SavedByModalProps> = ({
                   : 'text-[var(--text-tertiary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              {Math.max(savedCount - 9, 12)} Profiles
+              {Math.max(savedCount - 9, 12)} {t('savedBy.profiles')}
             </button>
             <button
               type="button"
@@ -79,7 +81,7 @@ export const SavedByModal: React.FC<SavedByModalProps> = ({
                   : 'text-[var(--text-tertiary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              {Math.max(savedCount - 3, 18)} Collections
+              {Math.max(savedCount - 3, 18)} {t('savedBy.collections')}
             </button>
           </div>
           <button

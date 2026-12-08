@@ -6,6 +6,7 @@ import {
   SEARCH_COLOR_CHIPS,
   SEARCH_SUGGESTIONS,
 } from '../data/mockData';
+import { useI18n } from '../lib/i18n';
 import { CosmosElement, SearchScope, SearchSuggestion } from '../types/cosmos';
 
 interface ExpandableSearchBarProps {
@@ -56,6 +57,7 @@ export const ExpandableSearchBar: React.FC<ExpandableSearchBarProps> = ({
   recentlyViewedIds,
   onClearRecentlyViewed,
 }) => {
+  const { t } = useI18n();
   const [activePopover, setActivePopover] = useState<'visual' | 'color' | null>(null);
   const [highlightedIdx, setHighlightedIdx] = useState<number>(-1);
   const [placeholderIdx, setPlaceholderIdx] = useState<number>(0);
@@ -295,7 +297,7 @@ export const ExpandableSearchBar: React.FC<ExpandableSearchBarProps> = ({
           <div className="relative flex h-full min-w-0 flex-1 items-center">
             {query.length === 0 && !scope && (
               <div className="pointer-events-none absolute inset-y-0 left-0 flex max-w-full items-center gap-1.5 overflow-hidden text-[14px] whitespace-nowrap text-[var(--text-tertiary)] transition-colors group-hover:text-[var(--text-secondary)]">
-                <span>Try</span>
+                <span>{t('search.tryPrefix')}</span>
                 <span
                   key={placeholderIdx}
                   className="search-placeholder-shimmer truncate"
@@ -370,7 +372,7 @@ export const ExpandableSearchBar: React.FC<ExpandableSearchBarProps> = ({
                   <Camera className="h-[17px] w-[17px]" strokeWidth={1.75} />
                 </button>
                 <span className="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 rounded-full bg-[#111111] px-2.5 py-1 text-[11px] font-medium whitespace-nowrap text-white opacity-0 shadow-md transition-opacity duration-150 group-hover/visual:opacity-100">
-                  Visual search
+                  {t('search.visualSearch')}
                 </span>
               </div>
 
@@ -392,7 +394,7 @@ export const ExpandableSearchBar: React.FC<ExpandableSearchBarProps> = ({
                   <Palette className="h-[17px] w-[17px]" strokeWidth={1.75} />
                 </button>
                 <span className="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 rounded-full bg-[#111111] px-2.5 py-1 text-[11px] font-medium whitespace-nowrap text-white opacity-0 shadow-md transition-opacity duration-150 group-hover/color:opacity-100">
-                  Color search
+                  {t('search.colorSearch')}
                 </span>
               </div>
             </div>
@@ -413,14 +415,14 @@ export const ExpandableSearchBar: React.FC<ExpandableSearchBarProps> = ({
                 <div>
                   <div className="mb-2.5 flex items-center justify-between">
                     <span className="text-[13px] font-medium text-[var(--text-tertiary)]">
-                      Recent
+                      {t('search.recent')}
                     </span>
                     <button
                       type="button"
                       onClick={onClearRecentSearches}
                       className="text-[12px] font-medium text-[var(--text-tertiary)] transition-colors hover:text-[var(--text-primary)]"
                     >
-                      Clear
+                      {t('search.clear')}
                     </button>
                   </div>
                   <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5">
@@ -446,7 +448,7 @@ export const ExpandableSearchBar: React.FC<ExpandableSearchBarProps> = ({
               {/* 2. Colors */}
               <div>
                 <div className="mb-2.5 text-[13px] font-medium text-[var(--text-tertiary)]">
-                  Colors
+                  {t('search.colors')}
                 </div>
                 <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5">
                   {SEARCH_COLOR_CHIPS.map((hex) => (
@@ -474,14 +476,14 @@ export const ExpandableSearchBar: React.FC<ExpandableSearchBarProps> = ({
                 <div>
                   <div className="mb-2.5 flex items-center justify-between">
                     <span className="text-[13px] font-medium text-[var(--text-tertiary)]">
-                      Recently viewed
+                      {t('search.recentlyViewed')}
                     </span>
                     <button
                       type="button"
                       onClick={onClearRecentlyViewed}
                       className="text-[12px] font-medium text-[var(--text-tertiary)] transition-colors hover:text-[var(--text-primary)]"
                     >
-                      Clear
+                      {t('search.clear')}
                     </button>
                   </div>
                   <div className="no-scrollbar flex items-center gap-2.5 overflow-x-auto pb-0.5">

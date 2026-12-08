@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Loader2 } from 'lucide-react';
 import { AuthModal } from './components/AuthModal';
 import { BackToTop } from './components/BackToTop';
 import { CategoryTabs } from './components/CategoryTabs';
@@ -15,18 +16,19 @@ import { SearchResultsPage } from './components/SearchResultsPage';
 import { TopNav } from './components/TopNav';
 import { TrendingSearches } from './components/TrendingSearches';
 import { UploadElementModal } from './components/UploadElementModal';
-import { CLUSTERS } from './data/mockData';
 import { useCosmosStore } from './hooks/useCosmosStore';
+import { useI18n } from './lib/i18n';
 import {
   AppRoute,
   CosmosElement,
+  PublicProfileBundle,
   SaveToastData,
   SearchScope,
   SearchTab,
 } from './types/cosmos';
 
-function routeToPath(route: AppRoute, handle: string): string {
-  const cleanHandle = handle.replace(/^@/, '') || 'profile';
+function routeToPath(route: AppRoute, myHandle: string): string {
+  const cleanMyHandle = myHandle.replace(/^@/, '') || 'profile';
   switch (route.view) {
     case 'explore':
       return '/explore';
@@ -38,34 +40,97 @@ function routeToPath(route: AppRoute, handle: string): string {
       return '/explore/shop';
     case 'landing':
       return '/landing';
-    case 'profile':
-      return route.tab === 'collections' ? `/${cleanHandle}/collections` : `/${cleanHandle}`;
+    case 'profile': {
+      const h = (route.handle || cleanMyHandle).replace(/^@/, '');
+      return route.tab === 'collections' ? `/${h}/collections` : `/${h}`;
+    }
     case 'collection':
-      return route.isUserCollection ? `/${cleanHandle}/${route.slug}` : `/collections/${route.slug}`;
+      if (route.ownerHandle) {
+        return `/${route.ownerHandle.replace(/^@/, '')}/${route.slug}`;
+      }
+      return route.isUserCollection
+        ? `/${cleanMyHandle}/${route.slug}`
+        : `/collections/${route.slug}`;
     case 'search':
       return `/search/${route.tab}/${encodeURIComponent(route.query)}`;
   }
 }
 
+function parseInitialPath(): { route: AppRoute; elementId?: string } {
+  const rawPath = window.location.pathname.replace(/\/+$/, '') || '/';
+  const parts = rawPath.split('/').filter(Boolean);
+
+  if (parts.length === 0 || rawPath === '/explore') return { route: { view: 'explore' } };
+  if (rawPath === '/following') return { route: { view: 'following' } };
+  if (rawPath === '/explore/shop') return { route: { view: 'shop' } };
+  if (rawPath === '/landing') return { route: { view: 'landing' } };
+
+  if (parts[0] === 'e' && parts[1]) {
+    return { route: { view: 'explore' }, elementId: parts[1] };
+  }
+  if (parts[0] === 'collections' && parts[1]) {
+    return { route: { view: 'collection', slug: parts[1], isUserCollection: false } };
+  }
+  if (parts[0] === 'search' && parts[1]) {
+    const tab = (
+      ['elements', 'products', 'collections'].includes(parts[1]) ? parts[1] : 'elements'
+    ) as SearchTab;
+    return {
+      route: { view: 'search', tab, query: decodeURIComponent(parts[2] || '') },
+    };
+  }
+
+  // Member profile or member collection: /:handle or /:handle/collections or /:handle/:slug
+  const handle = decodeURIComponent(parts[0]).replace(/^@/, '');
+  if (parts.length === 1) {
+    return { route: { view: 'profile', tab: 'profile', handle } };
+  }
+  if (parts[1] === 'collections') {
+    return { route: { view: 'profile', tab: 'collections', handle } };
+  }
+  return {
+    route: {
+      view: 'collection',
+      slug: decodeURIComponent(parts[1]),
+      ownerHandle: handle,
+      isUserCollection: false,
+    },
+  };
+}
+
 export function App() {
   const store = useCosmosStore();
+  const { t, tCategory } = useI18n();
+  const initialParsed = useMemo(() => parseInitialPath(), []);
 
-  const [route, setRoute] = useState<AppRoute>({ view: 'explore' });
+  const [route, setRoute] = useState<AppRoute>(initialParsed.route);
+  const [pendingDeepElementId, setPendingDeepElementId] = useState<string | null>(
+    initialParsed.elementId || null
+  );
   const [activeCategory, setActiveCategory] = useState<string>('Featured');
-  const [searchInput, setSearchInput] = useState<string>('');
+  const [searchInput, setSearchInput] = useState<string>(
+    initialParsed.route.view === 'search' ? initialParsed.route.query : ''
+  );
   const [selectedColor, setSelectedColor] = useState<string | null>(null);
   const [isCategoryLoading, setIsCategoryLoading] = useState<boolean>(false);
   const [scopeCleared, setScopeCleared] = useState<boolean>(false);
 
+  // Public member profile cache when viewing someone else's /:handle
+  const [publicProfileBundle, setPublicProfileBundle] = useState<PublicProfileBundle | null>(null);
+  const [loadingPublicProfile, setLoadingPublicProfile] = useState(false);
+
   const [toast, setToast] = useState<SaveToastData | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
+  const [pastedFiles, setPastedFiles] = useState<File[] | undefined>(undefined);
   const [authModal, setAuthModal] = useState<{
     open: boolean;
     mode: 'login' | 'signup';
     reason?: string;
   }>({ open: false, mode: 'login' });
-  const [pendingElementForNewCollection, setPendingElementForNewCollection] = useState<string | null>(null);
+  const [pendingElementForNewCollection, setPendingElementForNewCollection] = useState<string | null>(
+    null
+  );
 
   // Right-click Context Menu state
   const [contextMenu, setContextMenu] = useState<{
@@ -74,9 +139,118 @@ export function App() {
   } | null>(null);
 
   // Detail route overlay state with scroll position preservation
-  const [activeElement, setActiveElement] = useState<CosmosElement | null>(null);
+  const [activeElementId, setActiveElementId] = useState<string | null>(null);
   const savedScrollRef = useRef<number>(0);
   const toastTimerRef = useRef<number | null>(null);
+  const loadMoreSentinelRef = useRef<HTMLDivElement>(null);
+
+  // Resolve activeElement live from store (or publicProfileBundle) so edits reflect immediately
+  const activeElement = useMemo(() => {
+    if (!activeElementId) return null;
+    return (
+      store.elements.find((e) => e.id === activeElementId) ||
+      publicProfileBundle?.elements.find((e) => e.id === activeElementId) ||
+      null
+    );
+  }, [activeElementId, store.elements, publicProfileBundle]);
+
+  // Resolve deep-linked /e/:id once elements load
+  useEffect(() => {
+    if (!pendingDeepElementId) return;
+    const found = store.elements.find((e) => e.id === pendingDeepElementId);
+    if (found) {
+      setActiveElementId(found.id);
+      setPendingDeepElementId(null);
+    }
+  }, [pendingDeepElementId, store.elements]);
+
+  const myCleanHandle = store.profile.handle.replace(/^@/, '').toLowerCase();
+
+  // Load public profile bundle if viewing another member's profile or collection
+  const targetExternalHandle = useMemo(() => {
+    if (route.view === 'profile' && route.handle) {
+      const h = route.handle.replace(/^@/, '').toLowerCase();
+      if (h && h !== myCleanHandle && h !== 'profile') return h;
+    }
+    if (route.view === 'collection' && route.ownerHandle) {
+      const h = route.ownerHandle.replace(/^@/, '').toLowerCase();
+      if (h && h !== myCleanHandle) return h;
+    }
+    return null;
+  }, [route, myCleanHandle]);
+
+  useEffect(() => {
+    if (!targetExternalHandle) {
+      setPublicProfileBundle(null);
+      return;
+    }
+    let cancelled = false;
+    setLoadingPublicProfile(true);
+    void store.fetchPublicProfileByHandle(targetExternalHandle).then((bundle) => {
+      if (!cancelled) {
+        setPublicProfileBundle(bundle);
+        setLoadingPublicProfile(false);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [targetExternalHandle, store.fetchPublicProfileByHandle]);
+
+  // Infinite scroll IntersectionObserver for Explore feed
+  useEffect(() => {
+    const sentinel = loadMoreSentinelRef.current;
+    if (!sentinel || !store.hasMoreElements || route.view !== 'explore') return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          void store.loadMoreElements();
+        }
+      },
+      { rootMargin: '400px' }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [store.hasMoreElements, store.loadMoreElements, route.view]);
+
+  // Global Ctrl+V clipboard image paste -> open Upload modal immediately
+  useEffect(() => {
+    const handleGlobalPaste = (e: ClipboardEvent) => {
+      if (isUploadModalOpen) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      const items = Array.from(e.clipboardData?.items || []);
+      const files: File[] = [];
+      for (const item of items) {
+        if (item.kind === 'file' && item.type.startsWith('image/')) {
+          const f = item.getAsFile();
+          if (f) files.push(f);
+        }
+      }
+      if (files.length === 0) return;
+
+      e.preventDefault();
+      if (!store.isAuthenticated) {
+        setAuthModal({
+          open: true,
+          mode: 'login',
+          reason: 'Sign in to paste and upload images to your Cosmos.',
+        });
+        return;
+      }
+      setPastedFiles(files);
+      setIsUploadModalOpen(true);
+    };
+    window.addEventListener('paste', handleGlobalPaste);
+    return () => window.removeEventListener('paste', handleGlobalPaste);
+  }, [isUploadModalOpen, store.isAuthenticated]);
 
   const showToast = useCallback((data: Omit<SaveToastData, 'id'>) => {
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
@@ -110,7 +284,7 @@ export function App() {
 
   const navigate = useCallback(
     (nextRoute: AppRoute) => {
-      setActiveElement(null);
+      setActiveElementId(null);
       setRoute(nextRoute);
       setScopeCleared(false);
       if (nextRoute.view !== 'search') {
@@ -142,22 +316,22 @@ export function App() {
 
   const handleOpenDetail = useCallback(
     (el: CosmosElement) => {
-      if (!activeElement) {
+      if (!activeElementId) {
         savedScrollRef.current = window.scrollY;
       }
       store.recordRecentlyViewed(el.id);
-      setActiveElement(el);
+      setActiveElementId(el.id);
       try {
         window.history.pushState({ elementId: el.id, route }, '', `/e/${el.id}`);
       } catch {
         // Ignore
       }
     },
-    [activeElement, route, store]
+    [activeElementId, route, store]
   );
 
   const handleCloseDetail = useCallback(() => {
-    setActiveElement(null);
+    setActiveElementId(null);
     try {
       window.history.pushState({ route }, '', routeToPath(route, store.profile.handle));
     } catch {
@@ -177,8 +351,8 @@ export function App() {
 
   useEffect(() => {
     const onPopState = (e: PopStateEvent) => {
-      if (activeElement) {
-        setActiveElement(null);
+      if (activeElementId) {
+        setActiveElementId(null);
         requestAnimationFrame(() => {
           window.scrollTo({ top: savedScrollRef.current });
         });
@@ -187,12 +361,12 @@ export function App() {
       if (e.state?.route) {
         setRoute(e.state.route);
       } else {
-        setRoute({ view: 'explore' });
+        setRoute(parseInitialPath().route);
       }
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, [activeElement]);
+  }, [activeElementId]);
 
   const handleToggleLike = useCallback(
     (elementId: string) => {
@@ -205,17 +379,19 @@ export function App() {
   const handleToggleCollection = useCallback(
     (collectionId: string, elementId: string) => {
       if (!requireAuth('Sign up or log in to save elements to your Cosmos.')) return;
-      const el = store.elements.find((e) => e.id === elementId);
+      const el =
+        store.elements.find((e) => e.id === elementId) ||
+        publicProfileBundle?.elements.find((e) => e.id === elementId);
       if (!el) return;
       const { saved, collectionName } = store.toggleElementInCollection(collectionId, elementId);
       showToast({
         elementTitle: el.title,
-        elementImage: el.imageUrl,
+        elementImage: el.thumbUrl || el.imageUrl,
         collectionName,
         action: saved ? 'saved' : 'unsaved',
       });
     },
-    [requireAuth, store, showToast]
+    [requireAuth, store, publicProfileBundle, showToast]
   );
 
   const handleOpenCreateCollection = useCallback(
@@ -229,6 +405,7 @@ export function App() {
 
   const handleOpenUploadElement = useCallback(() => {
     if (!requireAuth('Sign up or log in to upload media to Cloudflare R2.')) return;
+    setPastedFiles(undefined);
     setIsUploadModalOpen(true);
   }, [requireAuth]);
 
@@ -244,7 +421,7 @@ export function App() {
         if (el) {
           showToast({
             elementTitle: el.title,
-            elementImage: el.imageUrl,
+            elementImage: el.thumbUrl || el.imageUrl,
             collectionName: created.name,
             action: 'saved',
           });
@@ -257,20 +434,62 @@ export function App() {
     [pendingElementForNewCollection, store, showToast, showInfoToast]
   );
 
+  const isViewingExternalProfile = Boolean(targetExternalHandle && route.view === 'profile');
+
   const activeCluster = useMemo(() => {
     if (route.view !== 'collection' || route.isUserCollection) return undefined;
-    return CLUSTERS.find((c) => c.slug === route.slug);
-  }, [route]);
+    // Match live public cluster or external member's public collection
+    if (publicProfileBundle && route.ownerHandle) {
+      const col = publicProfileBundle.collections.find((c) => c.slug === route.slug);
+      if (col) {
+        const colEls = publicProfileBundle.elements.filter((e) => col.elementIds.includes(e.id));
+        const img0 = colEls[0]?.thumbUrl || colEls[0]?.imageUrl || '';
+        return {
+          id: col.id,
+          slug: col.slug,
+          title: col.name,
+          handle: publicProfileBundle.profile.handle,
+          ownerHandle: publicProfileBundle.profile.handle.replace(/^@/, ''),
+          curatorAvatar: publicProfileBundle.profile.avatarUrl || img0,
+          followersCount: publicProfileBundle.profile.followersCount,
+          elementCount: col.elementIds.length,
+          category: 'Collection',
+          images: [img0, colEls[1]?.thumbUrl || img0, colEls[2]?.thumbUrl || img0] as [
+            string,
+            string,
+            string,
+          ],
+          fallbackColors: ['#e5e5e4', '#e5e5e4', '#e5e5e4'] as [string, string, string],
+          elementIds: col.elementIds,
+          isLive: true,
+        };
+      }
+    }
+    return store.publicClusters.find((c) => c.slug === route.slug);
+  }, [route, store.publicClusters, publicProfileBundle]);
 
   const activeUserCollection = useMemo(() => {
-    if (route.view !== 'collection' || !route.isUserCollection) return undefined;
-    return store.collections.find((c) => c.slug === route.slug);
-  }, [route, store.collections]);
+    if (route.view !== 'collection') return undefined;
+    if (route.isUserCollection || (route.ownerHandle && route.ownerHandle.toLowerCase() === myCleanHandle)) {
+      return store.collections.find((c) => c.slug === route.slug);
+    }
+    return undefined;
+  }, [route, store.collections, myCleanHandle]);
+
+  // Combined elements pool (store + any externally loaded profile elements)
+  const combinedElements = useMemo(() => {
+    if (!publicProfileBundle || publicProfileBundle.elements.length === 0) return store.elements;
+    const ids = new Set(store.elements.map((e) => e.id));
+    return [
+      ...store.elements,
+      ...publicProfileBundle.elements.filter((e) => !ids.has(e.id)),
+    ];
+  }, [store.elements, publicProfileBundle]);
 
   // Dynamic document.title per route
   useEffect(() => {
     if (activeElement) {
-      document.title = `Element #${activeElement.id} / Cosmos`;
+      document.title = `${activeElement.title || `Element #${activeElement.id}`} / Cosmos`;
       return;
     }
     switch (route.view) {
@@ -289,9 +508,19 @@ export function App() {
       case 'landing':
         document.title = 'Cosmos — A discovery engine for creatives';
         break;
-      case 'profile':
+      case 'profile': {
+        if (isViewingExternalProfile) {
+          if (publicProfileBundle) {
+            const p = publicProfileBundle.profile;
+            document.title = `${p.name} (${p.handle}) / Cosmos`;
+          } else {
+            document.title = `@${route.handle || 'member'} / Cosmos`;
+          }
+          break;
+        }
         document.title = `${store.profile.name} (${store.profile.handle}) / Cosmos`;
         break;
+      }
       case 'collection': {
         const colName = activeUserCollection?.name || activeCluster?.title || 'Collection';
         document.title = `${colName} / Cosmos`;
@@ -301,11 +530,38 @@ export function App() {
         document.title = `${route.query || 'Search'} / Cosmos`;
         break;
     }
-  }, [route, activeElement, activeCategory, store.profile, activeCluster, activeUserCollection]);
+  }, [
+    route,
+    activeElement,
+    activeCategory,
+    store.profile,
+    isViewingExternalProfile,
+    publicProfileBundle,
+    activeCluster,
+    activeUserCollection,
+  ]);
 
   const searchScope: SearchScope | null = useMemo(() => {
     if (scopeCleared) return null;
     if (route.view === 'profile') {
+      if (isViewingExternalProfile) {
+        if (!publicProfileBundle) {
+          const fallbackHandle = (route.handle || 'member').replace(/^@/, '');
+          return {
+            label: fallbackHandle,
+            placeholder: `Search @${fallbackHandle}…`,
+            isAvatar: true,
+            avatarLetter: fallbackHandle.slice(0, 1).toUpperCase(),
+          };
+        }
+        const targetProf = publicProfileBundle.profile;
+        return {
+          label: targetProf.handle.replace(/^@/, ''),
+          placeholder: `Search ${targetProf.name}'s profile…`,
+          isAvatar: true,
+          avatarLetter: targetProf.name.slice(0, 1).toUpperCase(),
+        };
+      }
       return {
         label: store.profile.handle.replace(/^@/, ''),
         placeholder: 'Search your profile…',
@@ -323,7 +579,15 @@ export function App() {
       };
     }
     return null;
-  }, [route, scopeCleared, store.profile, activeCluster, activeUserCollection]);
+  }, [
+    route,
+    scopeCleared,
+    store.profile,
+    isViewingExternalProfile,
+    publicProfileBundle,
+    activeCluster,
+    activeUserCollection,
+  ]);
 
   const handleSubmitSearch = useCallback(
     (q: string) => {
@@ -398,6 +662,7 @@ export function App() {
         route={route}
         isAuthenticated={store.isAuthenticated}
         userInitial={store.profile.name.slice(0, 1).toUpperCase() || 'U'}
+        userAvatarUrl={store.profile.avatarUrl}
         onOpenAuth={(mode) => setAuthModal({ open: true, mode })}
         onSignOut={() => {
           void store.signOut();
@@ -465,10 +730,10 @@ export function App() {
                 <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-[#141414] px-6 py-5 text-white">
                   <div>
                     <div className="text-[15px] font-medium">
-                      Save elements to shape your feed
+                      {t('home.forYouBannerTitle')}
                     </div>
                     <div className="mt-0.5 text-[13px] text-white/65">
-                      {savedTotalCount} of 5 saved · Curate elements to personalize your Cosmos
+                      {savedTotalCount} / 5 · {t('home.forYouBannerSub')}
                     </div>
                   </div>
                   <div className="h-2 w-40 overflow-hidden rounded-full bg-white/15">
@@ -483,9 +748,16 @@ export function App() {
 
             {route.view === 'explore' && (
               <ClusterCarousel
-                clusters={CLUSTERS}
+                clusters={store.publicClusters}
                 onSelectCluster={(cluster) =>
-                  navigate({ view: 'collection', slug: cluster.slug, isUserCollection: false })
+                  navigate({
+                    view: 'collection',
+                    slug: cluster.slug,
+                    ownerHandle: cluster.ownerHandle,
+                    isUserCollection: Boolean(
+                      cluster.ownerHandle && cluster.ownerHandle.toLowerCase() === myCleanHandle
+                    ),
+                  })
                 }
               />
             )}
@@ -524,15 +796,15 @@ export function App() {
               />
             ) : (
               <section className="w-full px-6 pt-5">
-                <h1 className="mb-4 text-[14px] font-medium text-[var(--text-tertiary)]">
-                  {route.view === 'for-you'
-                    ? 'For You'
-                    : route.view === 'following'
-                      ? 'Following'
+                {route.view !== 'for-you' && (
+                  <h2 className="cosmos-heading mb-4">
+                    {route.view === 'following'
+                      ? t('nav.following')
                       : activeCategory === 'Featured'
-                        ? 'Explore elements'
-                        : activeCategory}
-                </h1>
+                        ? t('home.exploreElements')
+                        : tCategory(activeCategory)}
+                  </h2>
+                )}
 
                 <MasonryGrid
                   elements={visibleExploreElements}
@@ -552,40 +824,120 @@ export function App() {
                     setContextMenu({ element, position: { x: e.clientX, y: e.clientY } })
                   }
                 />
+
+                {/* Cursor-based infinite scroll sentinel */}
+                {route.view === 'explore' && store.hasMoreElements && (
+                  <div
+                    ref={loadMoreSentinelRef}
+                    className="mt-10 flex items-center justify-center py-6"
+                  >
+                    {store.loadingMoreElements ? (
+                      <div className="flex items-center gap-2 text-[13px] text-[var(--text-tertiary)]">
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <span>{t('home.loadingMore')}</span>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => void store.loadMoreElements()}
+                        className="h-10 rounded-full border border-[var(--border-primary)] px-5 text-[13px] font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-elevation)]"
+                      >
+                        {t('home.loadMore')}
+                      </button>
+                    )}
+                  </div>
+                )}
               </section>
             )}
           </div>
         )}
 
-        {route.view === 'profile' && (
-          <ProfilePage
-            allElements={store.elements}
-            activeTab={route.tab}
-            onTabChange={(tab) => navigate({ view: 'profile', tab })}
-            profile={store.profile}
-            onUpdateProfile={store.updateProfile}
-            collections={store.collections}
-            likedIds={store.likedIds}
-            gridSize={store.gridSize}
-            scopedQuery={searchScope ? searchInput : ''}
-            onToggleLike={handleToggleLike}
-            onToggleCollection={handleToggleCollection}
-            onOpenCreateCollection={(elId) => handleOpenCreateCollection(elId)}
-            onOpenDetail={handleOpenDetail}
-            onOpenUserCollection={(slug) =>
-              navigate({ view: 'collection', slug, isUserCollection: true })
-            }
-            onGoExplore={() => navigate({ view: 'explore' })}
-            onContextMenuElement={(e, element) =>
-              setContextMenu({ element, position: { x: e.clientX, y: e.clientY } })
-            }
-            onShowShareToast={showInfoToast}
-          />
-        )}
+        {route.view === 'profile' &&
+          (isViewingExternalProfile ? (
+            loadingPublicProfile ? (
+              <div className="flex min-h-[50vh] items-center justify-center text-[14px] text-[var(--text-tertiary)]">
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                Loading profile…
+              </div>
+            ) : publicProfileBundle ? (
+              <ProfilePage
+                allElements={combinedElements}
+                activeTab={route.tab}
+                onTabChange={(tab) =>
+                  navigate({ view: 'profile', tab, handle: route.handle })
+                }
+                profile={publicProfileBundle.profile}
+                readOnly
+                onUpdateProfile={() => {}}
+                collections={publicProfileBundle.collections}
+                userCollectionsForSave={store.collections}
+                likedIds={store.likedIds}
+                gridSize={store.gridSize}
+                scopedQuery={searchScope ? searchInput : ''}
+                onToggleLike={handleToggleLike}
+                onToggleCollection={handleToggleCollection}
+                onOpenCreateCollection={(elId) => handleOpenCreateCollection(elId)}
+                onOpenDetail={handleOpenDetail}
+                onOpenUserCollection={(slug, ownerHandle) =>
+                  navigate({
+                    view: 'collection',
+                    slug,
+                    ownerHandle: ownerHandle || route.handle,
+                    isUserCollection: false,
+                  })
+                }
+                onGoExplore={() => navigate({ view: 'explore' })}
+                onContextMenuElement={(e, element) =>
+                  setContextMenu({ element, position: { x: e.clientX, y: e.clientY } })
+                }
+                onShowShareToast={showInfoToast}
+              />
+            ) : (
+              <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3 text-center">
+                <h2 className="text-[20px] font-medium text-[var(--text-primary)]">
+                  Member not found
+                </h2>
+                <p className="text-[14px] text-[var(--text-tertiary)]">
+                  No public profile exists for @{route.handle}.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => navigate({ view: 'explore' })}
+                  className="mt-2 h-10 rounded-full bg-[var(--btn-primary-bg)] px-5 text-[14px] font-medium text-[var(--btn-primary-text)]"
+                >
+                  Back to Explore
+                </button>
+              </div>
+            )
+          ) : (
+            <ProfilePage
+              allElements={store.elements}
+              activeTab={route.tab}
+              onTabChange={(tab) => navigate({ view: 'profile', tab })}
+              profile={store.profile}
+              onUpdateProfile={store.updateProfile}
+              collections={store.collections}
+              likedIds={store.likedIds}
+              gridSize={store.gridSize}
+              scopedQuery={searchScope ? searchInput : ''}
+              onToggleLike={handleToggleLike}
+              onToggleCollection={handleToggleCollection}
+              onOpenCreateCollection={(elId) => handleOpenCreateCollection(elId)}
+              onOpenDetail={handleOpenDetail}
+              onOpenUserCollection={(slug) =>
+                navigate({ view: 'collection', slug, isUserCollection: true })
+              }
+              onGoExplore={() => navigate({ view: 'explore' })}
+              onContextMenuElement={(e, element) =>
+                setContextMenu({ element, position: { x: e.clientX, y: e.clientY } })
+              }
+              onShowShareToast={showInfoToast}
+            />
+          ))}
 
         {route.view === 'collection' && (
           <CollectionDetailPage
-            allElements={store.elements}
+            allElements={combinedElements}
             cluster={activeCluster}
             userCollection={activeUserCollection}
             userHandle={store.profile.handle}
@@ -610,7 +962,13 @@ export function App() {
             onBack={() =>
               route.isUserCollection
                 ? navigate({ view: 'profile', tab: 'collections' })
-                : navigate({ view: 'explore' })
+                : route.ownerHandle
+                  ? navigate({
+                      view: 'profile',
+                      tab: 'collections',
+                      handle: route.ownerHandle,
+                    })
+                  : navigate({ view: 'explore' })
             }
             onToggleLike={handleToggleLike}
             onToggleCollection={handleToggleCollection}
@@ -651,15 +1009,25 @@ export function App() {
       {activeElement && (
         <ElementDetailView
           element={activeElement}
+          currentUserId={store.user?.id}
+          userInitial={store.profile.name.slice(0, 1).toUpperCase() || 'U'}
+          userAvatarUrl={store.profile.avatarUrl}
           relatedElements={relatedElements}
           collections={store.collections}
           likedIds={store.likedIds}
           gridSize={store.gridSize}
           onClose={handleCloseDetail}
           onSelectElement={handleOpenDetail}
-          onOpenCollectionSlug={(slug) => {
-            setActiveElement(null);
-            navigate({ view: 'collection', slug, isUserCollection: false });
+          onOpenCollectionSlug={(slug, ownerHandle) => {
+            setActiveElementId(null);
+            navigate({
+              view: 'collection',
+              slug,
+              ownerHandle,
+              isUserCollection: Boolean(
+                ownerHandle && ownerHandle.toLowerCase() === myCleanHandle
+              ),
+            });
           }}
           onToggleLike={handleToggleLike}
           onToggleCollection={handleToggleCollection}
@@ -667,6 +1035,10 @@ export function App() {
           onContextMenuElement={(e, element) =>
             setContextMenu({ element, position: { x: e.clientX, y: e.clientY } })
           }
+          onFetchConnections={store.fetchElementConnections}
+          onUpdateElement={store.updateElement}
+          onDeleteElement={store.deleteElement}
+          onShowInfoToast={showInfoToast}
         />
       )}
 
@@ -674,7 +1046,14 @@ export function App() {
         element={contextMenu?.element || null}
         position={contextMenu?.position || null}
         onClose={() => setContextMenu(null)}
-        onDownload={(el) => showInfoToast(`Downloading "${el.title}"`)}
+        onDownload={(el) => {
+          const a = document.createElement('a');
+          a.href = el.imageUrl;
+          a.download = el.title || 'element';
+          a.target = '_blank';
+          a.rel = 'noreferrer';
+          a.click();
+        }}
         onCopyImage={(el) => {
           navigator.clipboard?.writeText(el.imageUrl).catch(() => {});
           showInfoToast('Image link copied');
@@ -704,17 +1083,25 @@ export function App() {
 
       <UploadElementModal
         isOpen={isUploadModalOpen}
+        initialFiles={pastedFiles}
         collections={store.collections}
-        onClose={() => setIsUploadModalOpen(false)}
-        onUploaded={(el, colId) => {
-          store.prependElement(el, colId);
-          showToast({
-            elementTitle: el.title,
-            elementImage: el.imageUrl,
-            collectionName:
-              store.collections.find((c) => c.id === colId)?.name || 'Profile',
-            action: 'saved',
-          });
+        onClose={() => {
+          setIsUploadModalOpen(false);
+          setPastedFiles(undefined);
+        }}
+        onUploaded={(els, colId) => {
+          store.prependElements(els, colId);
+          const colName = store.collections.find((c) => c.id === colId)?.name || 'Profile';
+          if (els.length === 1) {
+            showToast({
+              elementTitle: els[0].title,
+              elementImage: els[0].thumbUrl || els[0].imageUrl,
+              collectionName: colName,
+              action: 'saved',
+            });
+          } else {
+            showInfoToast(`Uploaded ${els.length} elements to ${colName}`);
+          }
         }}
       />
 

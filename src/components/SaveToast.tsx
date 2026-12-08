@@ -1,5 +1,6 @@
 import React from 'react';
 import { Check } from 'lucide-react';
+import { useI18n } from '../lib/i18n';
 import { SaveToastData } from '../types/cosmos';
 
 interface SaveToastProps {
@@ -9,6 +10,7 @@ interface SaveToastProps {
 }
 
 export const SaveToast: React.FC<SaveToastProps> = ({ toast, onDismiss, onView }) => {
+  const { t } = useI18n();
   if (!toast) return null;
 
   return (
@@ -44,13 +46,13 @@ export const SaveToast: React.FC<SaveToastProps> = ({ toast, onDismiss, onView }
           ) : (
             <>
               <span className="font-medium">
-                {toast.action === 'saved' ? 'Element saved' : 'Element removed'}
+                {toast.action === 'saved' ? t('toast.saved') : t('toast.removed')}
               </span>
               <span className="mx-1.5 text-white/45">·</span>
               <span className="text-white/75">
                 {toast.action === 'saved'
-                  ? `to ${toast.collectionName}`
-                  : `from ${toast.collectionName}`}
+                  ? `${t('toast.to')} ${toast.collectionName}`
+                  : `${t('toast.from')} ${toast.collectionName}`}
               </span>
             </>
           )}
@@ -65,7 +67,7 @@ export const SaveToast: React.FC<SaveToastProps> = ({ toast, onDismiss, onView }
             }}
             className="ml-2 rounded-full bg-white/12 px-3 py-1 text-[12px] font-medium text-white transition-colors hover:bg-white/22"
           >
-            View
+            {t('toast.view')}
           </button>
         )}
       </div>

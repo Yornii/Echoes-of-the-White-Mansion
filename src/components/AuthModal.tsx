@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Loader2, X } from 'lucide-react';
+import { useI18n } from '../lib/i18n';
 import { supabase } from '../lib/supabase';
 
 interface AuthModalProps {
@@ -17,6 +18,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onClose,
   onAuthSuccess,
 }) => {
+  const { t } = useI18n();
   const [mode, setMode] = useState<'login' | 'signup'>(initialMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -111,13 +113,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         </div>
 
         <h2 className="text-center text-[20px] font-medium tracking-tight text-[var(--text-primary)]">
-          {mode === 'login' ? 'Welcome back' : 'Create your Cosmos'}
+          {mode === 'login' ? t('auth.welcomeBack') : t('auth.createAccountTitle')}
         </h2>
         <p className="mt-1.5 text-center text-[13px] text-[var(--text-tertiary)]">
-          {reason ||
-            (mode === 'login'
-              ? 'Sign in to save elements, upload media, and organize collections.'
-              : 'Sign up with email to start curating your visual archive.')}
+          {reason || (mode === 'login' ? t('auth.loginSub') : t('auth.signupSub'))}
         </p>
 
         <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-3.5">
@@ -126,7 +125,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               type="text"
               value={handle}
               onChange={(e) => setHandle(e.target.value)}
-              placeholder="Username (e.g. yornni)"
+              placeholder={t('auth.usernamePlaceholder')}
               maxLength={24}
               className="h-12 w-full rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-elevation)] px-4 text-[14px] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:border-[var(--border-strong)] focus:outline-none"
             />
@@ -137,7 +136,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="Email address"
+            placeholder={t('auth.emailPlaceholder')}
             className="h-12 w-full rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-elevation)] px-4 text-[14px] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:border-[var(--border-strong)] focus:outline-none"
           />
 
@@ -147,7 +146,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             minLength={6}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="Password (min 6 characters)"
+            placeholder={t('auth.passwordPlaceholder')}
             className="h-12 w-full rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-elevation)] px-4 text-[14px] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:border-[var(--border-strong)] focus:outline-none"
           />
 
@@ -163,14 +162,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             className="mt-1 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[var(--btn-primary-bg)] text-[14px] font-medium text-[var(--btn-primary-text)] transition-opacity hover:opacity-90 disabled:opacity-50"
           >
             {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-            <span>{mode === 'login' ? 'Log in' : 'Sign up'}</span>
+            <span>{mode === 'login' ? t('auth.loginBtn') : t('auth.signupBtn')}</span>
           </button>
         </form>
 
         <div className="mt-5 text-center text-[13px] text-[var(--text-tertiary)]">
           {mode === 'login' ? (
             <>
-              New to Cosmos?{' '}
+              {t('auth.noAccount')}{' '}
               <button
                 type="button"
                 onClick={() => {
@@ -179,12 +178,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 }}
                 className="font-medium text-[var(--text-primary)] underline underline-offset-2"
               >
-                Sign up
+                {t('auth.switchToSignup')}
               </button>
             </>
           ) : (
             <>
-              Already have an account?{' '}
+              {t('auth.hasAccount')}{' '}
               <button
                 type="button"
                 onClick={() => {
@@ -193,7 +192,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 }}
                 className="font-medium text-[var(--text-primary)] underline underline-offset-2"
               >
-                Log in
+                {t('auth.switchToLogin')}
               </button>
             </>
           )}

@@ -1,5 +1,6 @@
 import React from 'react';
 import { CATEGORIES } from '../data/mockData';
+import { useI18n } from '../lib/i18n';
 
 interface CategoryTabsProps {
   activeCategory: string;
@@ -10,6 +11,7 @@ export const CategoryTabs: React.FC<CategoryTabsProps> = ({
   activeCategory,
   onSelectCategory,
 }) => {
+  const { tCategory } = useI18n();
   return (
     <div className="relative flex h-[48px] w-full items-center px-6">
       <div
@@ -34,7 +36,7 @@ export const CategoryTabs: React.FC<CategoryTabsProps> = ({
                   : 'text-[var(--text-tertiary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              {category}
+              {tCategory(category)}
             </button>
           );
         })}

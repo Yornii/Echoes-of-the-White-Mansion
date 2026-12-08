@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useI18n } from '../lib/i18n';
 import { CosmosCluster } from '../types/cosmos';
 
 interface ClusterCarouselProps {
@@ -11,6 +12,7 @@ export const ClusterCarousel: React.FC<ClusterCarouselProps> = ({
   clusters,
   onSelectCluster,
 }) => {
+  const { t } = useI18n();
   const scrollRef = useRef<HTMLDivElement>(null);
   const [canPrev, setCanPrev] = useState(false);
   const [canNext, setCanNext] = useState(true);
@@ -37,8 +39,8 @@ export const ClusterCarousel: React.FC<ClusterCarouselProps> = ({
 
   return (
     <section className="w-full px-6 pt-6 pb-3">
-      <h2 className="mb-3.5 text-[18px] font-normal tracking-tight text-[var(--text-primary)]">
-        Selected by Cosmos
+      <h2 className="cosmos-heading mb-3.5">
+        {t('home.selectedByCosmos')}
       </h2>
 
       <div className="relative -mx-6">
@@ -58,7 +60,7 @@ export const ClusterCarousel: React.FC<ClusterCarouselProps> = ({
               role="group"
               aria-roledescription="slide"
               onClick={() => onSelectCluster?.(cluster)}
-              className="group/cluster flex w-[340px] shrink-0 flex-col gap-y-2 text-left focus:outline-none md:w-[365px]"
+              className="group/cluster flex w-[340px] shrink-0 cursor-pointer flex-col gap-y-2 text-left focus:outline-none md:w-[365px]"
             >
               {/* 365x151px 3-panel collage with silky soft 520ms ease-out-quint scale-[1.06] */}
               <div
@@ -75,7 +77,7 @@ export const ClusterCarousel: React.FC<ClusterCarouselProps> = ({
                       src={img}
                       alt={`${cluster.title} ${i + 1}`}
                       loading="lazy"
-                      className="cluster-img-scale h-full w-full object-cover group-hover/cluster:scale-[1.06]"
+                      className="cluster-img-scale h-full w-full object-cover group-hover/cluster:scale-[1.08]"
                     />
                   </div>
                 ))}
@@ -85,13 +87,17 @@ export const ClusterCarousel: React.FC<ClusterCarouselProps> = ({
               <div className="px-1">
                 <div
                   data-testid="explore-cluster-name"
-                  className="truncate text-[14px] font-medium text-[var(--text-primary)]"
+                  className="truncate text-[16px] leading-[1.4] font-medium tracking-[-0.02em] text-[var(--text-primary)]"
                 >
                   {cluster.title}
                 </div>
-                <div className="mt-0.5 truncate text-[13px] font-normal text-[var(--text-tertiary)]">
+                <div className="mt-0.5 truncate text-[14px] leading-[1.4] font-normal tracking-[-0.02em] text-[var(--text-tertiary)]">
                   <span data-testid="explore-cluster-username">{cluster.handle}</span>
-                  <span> · {cluster.elementCount} elements</span>
+                  <span>
+                    {' '}
+                    · {cluster.elementCount}{' '}
+                    {cluster.elementCount === 1 ? t('home.elementCount') : t('home.elementsCount')}
+                  </span>
                 </div>
               </div>
             </button>

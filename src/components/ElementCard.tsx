@@ -13,6 +13,7 @@ import {
   ScanSearch,
 } from 'lucide-react';
 import { CosmosElement, UserCollection } from '../types/cosmos';
+import { useI18n } from '../lib/i18n';
 import { ClusterPickerPopover } from './ClusterPickerPopover';
 import { TorphText } from './TorphText';
 
@@ -41,6 +42,7 @@ export const ElementCard: React.FC<ElementCardProps> = ({
   onPopupStateChange,
   onContextMenu,
 }) => {
+  const { t } = useI18n();
   const [openPopup, setOpenPopup] = useState<'save' | 'connect' | 'more' | null>(null);
   const [popoverAlign, setPopoverAlign] = useState<'left' | 'right'>('right');
   const [burstKey, setBurstKey] = useState(0);
@@ -117,9 +119,10 @@ export const ElementCard: React.FC<ElementCardProps> = ({
         >
           {!imgError ? (
             <img
-              src={element.imageUrl}
+              src={element.thumbUrl || element.imageUrl}
               alt={element.title}
               loading="lazy"
+              decoding="async"
               onError={() => setImgError(true)}
               className="h-full w-full object-cover opacity-100"
             />
@@ -278,11 +281,11 @@ export const ElementCard: React.FC<ElementCardProps> = ({
           }`}
         >
           {[
-            { icon: Download, label: 'Download', action: () => setPopupWithNotify(null) },
-            { icon: Copy, label: 'Copy image', action: () => setPopupWithNotify(null) },
+            { icon: Download, label: t('menu.download'), action: () => setPopupWithNotify(null) },
+            { icon: Copy, label: t('menu.copyImage'), action: () => setPopupWithNotify(null) },
             {
               icon: Maximize2,
-              label: 'View canvas',
+              label: t('menu.viewCanvas'),
               action: () => {
                 setPopupWithNotify(null);
                 onOpenDetail(element);
@@ -290,14 +293,14 @@ export const ElementCard: React.FC<ElementCardProps> = ({
             },
             {
               icon: ScanSearch,
-              label: 'Visual search',
+              label: t('menu.visualSearch'),
               action: () => {
                 setPopupWithNotify(null);
                 onVisualSearch?.(element);
               },
             },
-            { icon: ExternalLink, label: 'Source', action: () => setPopupWithNotify(null) },
-            { icon: Flag, label: 'Report', action: () => setPopupWithNotify(null), danger: true },
+            { icon: ExternalLink, label: t('menu.source'), action: () => setPopupWithNotify(null) },
+            { icon: Flag, label: t('menu.report'), action: () => setPopupWithNotify(null), danger: true },
           ].map((item) => {
             const Icon = item.icon;
             return (

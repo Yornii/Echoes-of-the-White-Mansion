@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDownUp, Check, SlidersHorizontal } from 'lucide-react';
 import { CLUSTERS, PRODUCTS } from '../data/mockData';
+import { useI18n, type TranslationKey } from '../lib/i18n';
 import {
   CosmosElement,
   GridSize,
@@ -50,6 +51,7 @@ export const SearchResultsPage: React.FC<SearchResultsPageProps> = ({
   onOpenClusterSlug,
   onContextMenuElement,
 }) => {
+  const { t } = useI18n();
   const [sortBy, setSortBy] = useState<SortOption>('Relevant');
   const [mediaFilter, setMediaFilter] = useState<MediaFilter>('All');
   const [inStockOnly, setInStockOnly] = useState(false);
@@ -125,8 +127,8 @@ export const SearchResultsPage: React.FC<SearchResultsPageProps> = ({
       {/* Sub-header: Query Heading | Sliding Tabs (Elements / Products / Collections) | Sort & Filter */}
       <div className="mb-8 grid grid-cols-1 items-center gap-4 md:grid-cols-3">
         <div className="flex items-center gap-2.5">
-          <h1 className="text-[22px] font-medium tracking-tight text-[var(--text-primary)]">
-            {query || 'All results'}
+          <h1 className="cosmos-heading">
+            {query || (activeTab === 'products' ? t('search.shopTitle') : t('search.allResults'))}
           </h1>
           {selectedColor && (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-primary)] px-2.5 py-1 text-[12px] text-[var(--text-secondary)]">
@@ -146,9 +148,9 @@ export const SearchResultsPage: React.FC<SearchResultsPageProps> = ({
             activeId={activeTab}
             onChange={onTabChange}
             items={[
-              { id: 'elements', label: 'Elements', testId: 'global-search-elements-btn' },
-              { id: 'products', label: 'Products' },
-              { id: 'collections', label: 'Collections', testId: 'global-search-clusters-btn' },
+              { id: 'elements', label: t('search.tabElements'), testId: 'global-search-elements-btn' },
+              { id: 'products', label: t('search.tabProducts') },
+              { id: 'collections', label: t('search.tabCollections'), testId: 'global-search-clusters-btn' },
             ]}
           />
         </div>
@@ -172,7 +174,9 @@ export const SearchResultsPage: React.FC<SearchResultsPageProps> = ({
                   }`}
                 >
                   <ArrowDownUp className="h-4 w-4" />
-                  <span className="hidden sm:inline">{sortBy}</span>
+                  <span className="hidden sm:inline">
+                    {t(`search.sort.${sortBy}` as TranslationKey)}
+                  </span>
                 </button>
                 {openDropdown === 'sort' && (
                   <div
@@ -189,7 +193,7 @@ export const SearchResultsPage: React.FC<SearchResultsPageProps> = ({
                         }}
                         className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-[14px] text-[var(--text-primary)] hover:bg-[var(--bg-elevation)]"
                       >
-                        <span>{opt}</span>
+                        <span>{t(`search.sort.${opt}` as TranslationKey)}</span>
                         {sortBy === opt && <Check className="h-3.5 w-3.5" />}
                       </button>
                     ))}
@@ -209,7 +213,9 @@ export const SearchResultsPage: React.FC<SearchResultsPageProps> = ({
                   }`}
                 >
                   <SlidersHorizontal className="h-4 w-4" />
-                  <span className="hidden sm:inline">{mediaFilter}</span>
+                  <span className="hidden sm:inline">
+                    {t(`search.media.${mediaFilter}` as TranslationKey)}
+                  </span>
                 </button>
                 {openDropdown === 'filter' && (
                   <div
@@ -226,7 +232,7 @@ export const SearchResultsPage: React.FC<SearchResultsPageProps> = ({
                         }}
                         className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-[14px] text-[var(--text-primary)] hover:bg-[var(--bg-elevation)]"
                       >
-                        <span>{opt}</span>
+                        <span>{t(`search.media.${opt}` as TranslationKey)}</span>
                         {mediaFilter === opt && <Check className="h-3.5 w-3.5" />}
                       </button>
                     ))}
@@ -267,7 +273,7 @@ export const SearchResultsPage: React.FC<SearchResultsPageProps> = ({
                   : 'border-[var(--border-primary)] text-[var(--text-primary)] hover:bg-[var(--bg-elevation)]'
               }`}
             >
-              In stock
+              {t('search.inStock')}
             </button>
             <button
               type="button"
@@ -276,12 +282,12 @@ export const SearchResultsPage: React.FC<SearchResultsPageProps> = ({
               }
               className="h-9 rounded-full border border-[var(--border-primary)] px-4 text-[13px] font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-elevation)]"
             >
-              Price:{' '}
+              {t('search.price')}：
               {priceSort === 'featured'
-                ? 'Featured'
+                ? t('search.priceFeatured')
                 : priceSort === 'low'
-                  ? 'Low → High'
-                  : 'High → Low'}
+                  ? t('search.priceLow')
+                  : t('search.priceHigh')}
             </button>
           </div>
 
@@ -318,7 +324,9 @@ export const SearchResultsPage: React.FC<SearchResultsPageProps> = ({
                       </span>
                     )}
                     {!prod.inStock && (
-                      <span className="text-[12px] text-[var(--text-tertiary)]">Sold out</span>
+                      <span className="text-[12px] text-[var(--text-tertiary)]">
+                        {t('search.soldOut')}
+                      </span>
                     )}
                   </div>
                 </div>
@@ -356,7 +364,8 @@ export const SearchResultsPage: React.FC<SearchResultsPageProps> = ({
                   {cluster.title}
                 </h2>
                 <span className="text-[12px] text-[var(--text-tertiary)]">
-                  {cluster.elementCount.toLocaleString()} elements · {cluster.handle}
+                  {cluster.elementCount.toLocaleString()} {t('home.elementsCount')} ·{' '}
+                  {cluster.handle}
                 </span>
               </div>
             </button>

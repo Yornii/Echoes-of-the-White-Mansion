@@ -97,16 +97,20 @@ export async function handleUploadUrlRequest(
     const contentType = String(body.contentType || '');
     const filename = typeof body.filename === 'string' ? body.filename : undefined;
     const sizeBytes = Number(body.sizeBytes || 0);
+    const folder = body.folder === 'avatars' ? 'avatars' : 'elements';
 
     if (!ALLOWED_CONTENT_TYPES.has(contentType)) {
       return sendJson(res, 400, { error: `Unsupported content type: ${contentType}` });
     }
-    if (sizeBytes > 20 * 1024 * 1024) {
-      return sendJson(res, 400, { error: 'File exceeds 20MB limit' });
+    const maxBytes = folder === 'avatars' ? 5 * 1024 * 1024 : 20 * 1024 * 1024;
+    if (sizeBytes > maxBytes) {
+      return sendJson(res, 400, {
+        error: folder === 'avatars' ? 'Avatar exceeds 5MB limit' : 'File exceeds 20MB limit',
+      });
     }
 
     const ext = getExtension(contentType, filename);
-    const key = `elements/${userId}/${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
+    const key = `${folder}/${userId}/${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
 
     const s3 = new S3Client({
       region: 'auto',

@@ -15,6 +15,7 @@ import {
   GridSize,
   UserCollection,
 } from '../types/cosmos';
+import { useI18n } from '../lib/i18n';
 import { MasonryGrid } from './MasonryGrid';
 
 interface CollectionDetailPageProps {
@@ -60,6 +61,7 @@ export const CollectionDetailPage: React.FC<CollectionDetailPageProps> = ({
   onContextMenuElement,
   onShowToast,
 }) => {
+  const { t } = useI18n();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [editName, setEditName] = useState(userCollection?.name || '');
@@ -108,7 +110,7 @@ export const CollectionDetailPage: React.FC<CollectionDetailPageProps> = ({
           className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium text-[var(--text-tertiary)] transition-colors hover:bg-[var(--bg-elevation)] hover:text-[var(--text-primary)]"
         >
           <ChevronLeft className="h-4 w-4" />
-          <span>Back</span>
+          <span>{t('colDetail.back')}</span>
         </button>
       </div>
 
@@ -138,7 +140,8 @@ export const CollectionDetailPage: React.FC<CollectionDetailPageProps> = ({
           </span>
           <span>·</span>
           <span data-testid="cluster-page-followers-btn">
-            {followersCount.toLocaleString()} {followersCount === 1 ? 'Follower' : 'Followers'}
+            {followersCount.toLocaleString()}{' '}
+            {followersCount === 1 ? t('profile.follower') : t('profile.followers')}
           </span>
         </div>
 
@@ -170,7 +173,7 @@ export const CollectionDetailPage: React.FC<CollectionDetailPageProps> = ({
               className="flex h-10 items-center gap-2 rounded-full border border-[var(--border-primary)] px-5 text-[14px] font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-elevation)]"
             >
               <Pencil className="h-3.5 w-3.5" />
-              <span>Edit collection</span>
+              <span>{t('colDetail.editCollection')}</span>
             </button>
           ) : (
             <button
@@ -183,7 +186,7 @@ export const CollectionDetailPage: React.FC<CollectionDetailPageProps> = ({
                   : 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] hover:opacity-90'
               }`}
             >
-              {isFollowing ? 'Following' : 'Follow'}
+              {isFollowing ? t('colDetail.following') : t('colDetail.follow')}
             </button>
           )}
 
@@ -223,7 +226,7 @@ export const CollectionDetailPage: React.FC<CollectionDetailPageProps> = ({
                   className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-[14px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-elevation)]"
                 >
                   <Maximize2 className="h-4 w-4 text-[var(--text-tertiary)]" />
-                  View canvas
+                  {t('menu.viewCanvas')}
                 </button>
                 {userCollection && !userCollection.isProfile ? (
                   <button
@@ -236,7 +239,7 @@ export const CollectionDetailPage: React.FC<CollectionDetailPageProps> = ({
                     className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-[14px] font-medium text-rose-500 hover:bg-[var(--bg-elevation)]"
                   >
                     <Trash2 className="h-4 w-4" />
-                    Delete collection
+                    {t('colDetail.deleteCollection')}
                   </button>
                 ) : (
                   <button
@@ -249,7 +252,7 @@ export const CollectionDetailPage: React.FC<CollectionDetailPageProps> = ({
                     className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-[14px] font-medium text-rose-500 hover:bg-[var(--bg-elevation)]"
                   >
                     <Flag className="h-4 w-4" />
-                    Report
+                    {t('menu.report')}
                   </button>
                 )}
               </div>
@@ -294,7 +297,7 @@ export const CollectionDetailPage: React.FC<CollectionDetailPageProps> = ({
             style={{ boxShadow: 'var(--shadow-popover)' }}
           >
             <h2 className="text-center text-[15px] font-medium text-[var(--text-primary)]">
-              Edit collection
+              {t('colDetail.editCollection')}
             </h2>
             <input
               type="text"
@@ -306,10 +309,10 @@ export const CollectionDetailPage: React.FC<CollectionDetailPageProps> = ({
             <div className="my-5 flex items-center justify-between rounded-2xl bg-[var(--bg-elevation)] px-4 py-3.5">
               <div>
                 <div className="text-[14px] font-medium text-[var(--text-primary)]">
-                  Make private
+                  {t('createCol.privateLabel')}
                 </div>
                 <div className="text-[12px] text-[var(--text-tertiary)]">
-                  For just you and your collaborators
+                  {t('createCol.privateDesc')}
                 </div>
               </div>
               <button
@@ -332,7 +335,7 @@ export const CollectionDetailPage: React.FC<CollectionDetailPageProps> = ({
               type="submit"
               className="h-12 w-full rounded-full bg-[var(--btn-primary-bg)] text-[14px] font-medium text-[var(--btn-primary-text)]"
             >
-              Save changes
+              {t('profile.saveChanges')}
             </button>
           </form>
         </div>

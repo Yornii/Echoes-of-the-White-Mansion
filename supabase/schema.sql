@@ -24,6 +24,10 @@ create table if not exists public.elements (
   tags text[] not null default '{}',
   media_type text not null default 'image' check (media_type in ('image', 'carousel', 'video')),
   image_url text not null,
+  thumb_url text,
+  r2_key text,
+  thumb_r2_key text,
+  notes text not null default '',
   aspect_ratio double precision not null default 1.0,
   dominant_color text not null default '#e5e5e4',
   saved_count integer not null default 0,
@@ -32,6 +36,7 @@ create table if not exists public.elements (
 
 create index if not exists idx_elements_category on public.elements (category);
 create index if not exists idx_elements_created_at on public.elements (created_at desc);
+create index if not exists idx_elements_uploader_id on public.elements (uploader_id);
 create index if not exists idx_elements_tags on public.elements using gin (tags);
 
 -- 3. Collections (Profile default library + custom collections)
@@ -49,6 +54,8 @@ create table if not exists public.collections (
 );
 
 create index if not exists idx_collections_owner on public.collections (owner_id);
+create index if not exists idx_collections_public_created on public.collections (created_at desc)
+  where is_private = false and is_profile = false;
 
 -- 4. Collection <-> Element join table (Save-to-Cluster & Shift multi-save)
 create table if not exists public.collection_elements (
@@ -193,7 +200,9 @@ create policy "Authenticated users can upload elements"
 
 drop policy if exists "Uploaders can update own elements" on public.elements;
 create policy "Uploaders can update own elements"
-  on public.elements for update using (auth.uid() = uploader_id);
+  on public.elements for update
+  using (auth.uid() = uploader_id)
+  with check (auth.uid() = uploader_id);
 
 drop policy if exists "Uploaders can delete own elements" on public.elements;
 create policy "Uploaders can delete own elements"
